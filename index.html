@@ -93,6 +93,10 @@ code{background:var(--line);padding:1px 5px;border-radius:4px}
 .sl.ok{background:var(--ok);color:var(--bg);border-color:var(--ok)}.sl.x{background:var(--bad);color:var(--bg);border-color:var(--bad)}
 .sl.ok small,.sl.x small{color:inherit}
 .toast{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);max-width:496px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-weight:600;z-index:20}
+.fsx{display:none;position:absolute;top:10px;right:10px;border:1px solid #fff;background:rgba(0,0,0,.5);color:#fff;border-radius:8px;padding:8px 14px}
+#hwwrap:fullscreen{background:#0B1A1E;display:flex;align-items:center;justify-content:center;position:relative}
+#hwwrap:fullscreen .hw{width:auto;max-width:100vw;max-height:100vh;margin:0;border-radius:0}
+#hwwrap:fullscreen #fs{display:none}#hwwrap:fullscreen .fsx{display:block}
 .foot{margin-top:24px;color:var(--mute);font-size:13px;max-width:52ch}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.needle,.bar i{transition:none}}
@@ -135,6 +139,7 @@ code{background:var(--line);padding:1px 5px;border-radius:4px}
       <li>Linha de baixo = corda mais grossa (6ª). Círculo vazio = corda solta. Bolinha colorida = onde apertar.</li>
       <li>Aba <b>Notas</b>: aprenda uma nota de cada vez e toque o botão Ouvir. Depois vá em <b>Músicas</b>.</li>
       <li>Nas músicas, comece em Devagar. Depois use No ritmo a 60 BPM e suba de 5 em 5.</li>
+      <li><b>Como ler a tela do jogo (tablatura):</b> cada linha é uma corda (a de baixo é a mais grossa), o número é a casa (0 é corda solta), a cor é o dedo e o tempo corre da direita para a esquerda. Toque quando a nota chegar na bolinha. É a mesma leitura das tablaturas de sites como o Cifra Club.</li>
     </ol>
   </details>
   <div class="cola"></div>
@@ -147,7 +152,7 @@ code{background:var(--line);padding:1px 5px;border-radius:4px}
   <div id="bpmrow" hidden><div class="lbl">Velocidade (% do andamento original)</div><div class="chips" id="spd"></div><div class="rng"><input type="range" id="bpm" min="30" max="120" step="5" value="60" aria-label="Velocidade em porcentagem"><b id="bpmv" style="min-width:110px">60% · 60 BPM</b></div></div>
   <div id="loopbox" hidden style="font-size:14px;margin-bottom:8px"><label><input type="checkbox" id="lpon"> Treinar só um trecho: da nota</label> <input class="fld" id="lpa" type="number" min="1" value="1" style="width:64px;display:inline-block"> até <input class="fld" id="lpb" type="number" min="1" value="1" style="width:64px;display:inline-block"></div>
   <p class="tip" id="tip"></p>
-  <canvas class="hw" id="hw" width="640" height="260" hidden role="img" aria-label="Tablatura rolando até a bolinha"></canvas>
+  <div id="hwwrap" hidden><canvas class="hw" id="hw" width="640" height="380" role="img" aria-label="Tablatura rolando até a bolinha"></canvas><button class="again" id="fs" style="margin-top:0;margin-bottom:10px">Jogar em tela cheia</button><button id="fsx" class="fsx">Sair</button></div>
   <svg class="board" id="board" viewBox="0 0 320 146" role="img" aria-label="Braço do violão com a nota a tocar"></svg>
   <div class="goal" id="goal"></div>
   <div class="where" id="where"></div>
@@ -191,6 +196,9 @@ code{background:var(--line);padding:1px 5px;border-radius:4px}
   <details id="pimport" hidden>
     <summary>Adicionar minha sequência de acordes</summary>
     <p class="tip">Pegue a cifra da música e escreva os acordes na ordem, separados por espaço. Exemplo: <code>G D Em C</code>. Acordes disponíveis: Em, Am, E, A, D, Dm, C, G, E7, A7, D7, G7, C7, Em7 e Am7.</p>
+    <p class="tip"><b>Atalho:</b> cole aqui a cifra inteira copiada do site e toque em Extrair acordes. O app pega só os acordes, na ordem, e você confere antes de salvar.</p>
+    <textarea class="fld" id="ctxt" rows="5" placeholder="Cole a cifra aqui"></textarea>
+    <button class="again" id="cconv" style="margin-top:6px;margin-bottom:10px">Extrair acordes</button>
     <input class="fld" id="pname" placeholder="Nome da música" maxlength="40">
     <textarea class="fld" id="ptxt" rows="2" placeholder="G D Em C"></textarea>
     <button class="again" id="psave" style="margin-top:6px">Salvar sequência</button>
@@ -238,7 +246,7 @@ const OPEN=[40,45,50,55,59,64],SN=["Mi","Lá","Ré","Sol","Si","Mi"];
 const F=[{c:"#EAF0EF",nm:"solta"},{c:"#4FC3F7",nm:"indicador"},{c:"#7CE38B",nm:"médio"},{c:"#FFB74D",nm:"anelar"},{c:"#F06292",nm:"mindinho"}];
 const fingerOf=f=>f?Math.min(f,4):0;
 const midiF=m=>440*Math.pow(2,(m-69)/12),nName=m=>NAMES[((m%12)+12)%12];
-const hy=i=>30+(5-i)*40;
+const hy=i=>38+(5-i)*61;
 let ctx=null,an=null,an2=null,buf=null,fbuf=null,on=false,hist=[],mode="tune",mute=0,lastRms=0;
 const AC=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());
 
@@ -424,7 +432,7 @@ function resetPrac(){
   stt=Array(S().n.length).fill(null);
   const rh=rhythmOn();
   $("#tip").textContent=S().tip||"";$("#res").hidden=true;$("#fb").textContent="";$("#beat").textContent="";$("#prog").style.width="0";
-  $("#go").hidden=!rh;$("#autobox").hidden=!rh;$("#barw").hidden=rh;$("#bpmrow").hidden=!rh;$("#hw").hidden=!rh;$("#board").hidden=rh;
+  $("#go").hidden=!rh;$("#autobox").hidden=!rh;$("#barw").hidden=rh;$("#bpmrow").hidden=!rh;$("#hwwrap").hidden=!rh;$("#board").hidden=rh;
   $("#idel").hidden=!(mode==="songs"&&S().custom);
   show(0);
 }
@@ -485,7 +493,7 @@ function boom(str,col,n){
 }
 function drawHW(now){
   if(!rhythmOn())return;
-  const L=S().n,W=640,H=260,PX=120,PPB=120;
+  const L=S().n,W=640,H=380,PX=120,PPB=120;
   const bp=R?(ctx.currentTime-R.t0)/R.spb:-2;
   const dt=Math.min(0.05,(now-lastT)/1000||0.016);lastT=now;xs=[];
   g.globalAlpha=1;g.fillStyle="#0B1A1E";g.fillRect(0,0,W,H);
@@ -500,11 +508,11 @@ function drawHW(now){
   L.forEach((n,j)=>{
     const x=PX+(t-bp)*PPB,tail=n[2]*PPB-26,s=stt[j],col=F[fingerOf(n[1])].c,a=s==="x"?0.3:s?0.45:1;t+=n[2];xs[j]=x;
     if(x+tail<30||x>W+20)return;
-    if(tail>8){g.globalAlpha=a*0.5;g.fillStyle=col;g.fillRect(x,hy(n[0])-5,tail+16,10)}
-    g.globalAlpha=a;g.fillStyle=col;g.beginPath();g.arc(x,hy(n[0]),17,0,6.283);g.fill();
+    if(tail>8){g.globalAlpha=a*0.5;g.fillStyle=col;g.fillRect(x,hy(n[0])-7,tail+16,14)}
+    g.globalAlpha=a;g.fillStyle=col;g.beginPath();g.arc(x,hy(n[0]),22,0,6.283);g.fill();
     if(R&&R.cur===j){g.strokeStyle="#fff";g.lineWidth=3;g.stroke()}
     if(s==="p"||s==="m"){g.strokeStyle=s==="p"?"#5BD6A0":"#E3B04B";g.lineWidth=4;g.stroke()}
-    g.fillStyle="#0B1A1E";g.font="800 18px system-ui,sans-serif";g.textAlign="center";g.fillText(String(n[1]),x,hy(n[0])+1);
+    g.fillStyle="#0B1A1E";g.font="800 22px system-ui,sans-serif";g.textAlign="center";g.fillText(String(n[1]),x,hy(n[0])+1);
   });
   g.globalAlpha=1;
   /* bolinha: quique no tempo, arco entre cordas e trajetória tracejada */
@@ -512,12 +520,12 @@ function drawHW(now){
   if(ni!==lastNi){lastNi=ni;moveT=now}
   ballY+=(ty-ballY)*Math.min(1,dt*12);
   const ph=R?(((bp%1)+1)%1):((now/500)%1);
-  const hop=Math.abs(Math.sin(Math.PI*ph))*30,arc=Math.sin(Math.PI*Math.min(1,(now-moveT)/280))*26;
+  const hop=Math.abs(Math.sin(Math.PI*ph))*40,arc=Math.sin(Math.PI*Math.min(1,(now-moveT)/280))*34;
   const near=Math.min(ph,1-ph),sq=near<0.14?(0.14-near)*1.8:0;
-  const by=ballY-hop-arc,r=16;
+  const by=ballY-hop-arc,r=20;
   g.setLineDash([6,8]);g.strokeStyle="rgba(227,176,75,.6)";g.lineWidth=3;g.beginPath();g.moveTo(PX,8);g.lineTo(PX,H-8);g.stroke();
   const nx=xs[ni]!==undefined?xs[ni]:PX+120;
-  if(nx>PX+30){g.strokeStyle="rgba(255,246,214,.6)";g.lineWidth=2;g.beginPath();g.moveTo(PX+r,by);g.quadraticCurveTo((PX+nx)/2,Math.min(by,ty)-46,nx-18,ty);g.stroke()}
+  if(nx>PX+30){g.strokeStyle="rgba(255,246,214,.6)";g.lineWidth=2;g.beginPath();g.moveTo(PX+r,by);g.quadraticCurveTo((PX+nx)/2,Math.min(by,ty)-60,nx-24,ty);g.stroke()}
   g.setLineDash([]);
   g.fillStyle="rgba(0,0,0,.35)";g.beginPath();g.ellipse(PX,ballY+r*0.9,r*(1.1-hop/90),4,0,0,6.283);g.fill();
   g.strokeStyle="rgba(227,176,75,"+(0.25+0.35*(1-ph))+")";g.lineWidth=2;g.beginPath();g.arc(PX,by,r+8+(1-ph)*6,0,6.283);g.stroke();
@@ -534,6 +542,14 @@ function drawHW(now){
 }
 (function lp(t){drawHW(t);requestAnimationFrame(lp)})(0);
 
+if(!document.fullscreenEnabled)$("#fs").hidden=true;
+$("#fs").addEventListener("click",async()=>{
+  if(!on){$("#fb").style.color="var(--bad)";$("#fb").textContent="Ligue o microfone primeiro.";return}
+  try{await $("#hwwrap").requestFullscreen();try{await screen.orientation.lock("landscape")}catch(e){}}catch(e){}
+  if(!R)setTimeout(()=>$("#go").click(),400);
+});
+$("#fsx").addEventListener("click",()=>{if(document.exitFullscreen)document.exitFullscreen()});
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement){try{screen.orientation.unlock()}catch(e){}}});
 $("#go").addEventListener("click",async()=>{
   if(!on){$("#fb").style.color="var(--bad)";$("#fb").textContent="Ligue o microfone primeiro.";return}
   await AC().resume();resetPrac();
@@ -723,6 +739,33 @@ $("#psave").addEventListener("click",()=>{
     pi=PR.length+prc.length-1;chordChips();chordReset();
     m.className="msg";m.textContent="Salva! Ela já está na lista acima.";
   }catch(e){m.className="msg err";m.textContent=e.message}
+});
+const CRE=/^[A-G][#b]?(m|maj|min|dim|aug|sus|add|M)?[0-9]*M?(\(?[0-9#b+\-]*\)?)?(\/[A-G][#b]?)?$/;
+function normChord(t){
+  t=t.split("/")[0];
+  const m=/^([A-G])([#b]?)(m(?!aj)|min)?(.*)$/.exec(t);if(!m)return null;
+  if(m[2])return{bad:t};
+  const base=m[1]+(m[3]?"m":""),rest=m[4]||"";
+  if(rest==="7"&&chd(base+"7"))return base+"7";
+  if(chd(base))return base;
+  return{bad:t};
+}
+function convertCifra(txt){
+  const seq=[],bad=[];
+  txt.replace(/[\u200b\u00a0]/g," ").split(/\r?\n/).forEach(l=>{
+    const tk=l.replace(/\[[^\]]*\]/g," ").replace(/\(?\d+x\)?/gi," ").trim().split(/\s+/).filter(Boolean);
+    if(!tk.length||!tk.every(t=>CRE.test(t)))return;
+    tk.forEach(t=>{const r=normChord(t);if(typeof r==="string")seq.push(r);else if(r)bad.push(r.bad)});
+  });
+  return{seq:seq.filter((c,i)=>c!==seq[i-1]),bad:[...new Set(bad)]};
+}
+$("#cconv").addEventListener("click",()=>{
+  const m=$("#pmsg"),r=convertCifra($("#ctxt").value);
+  if(!r.seq.length){m.className="msg err";m.textContent="Não encontrei linhas de acordes. Cole a cifra com os acordes acima da letra.";return}
+  const cut=r.seq.length>32;
+  $("#ptxt").value=r.seq.slice(0,32).join(" ");
+  m.className="msg";
+  m.textContent="Achei "+r.seq.length+" trocas de acorde, "+new Set(r.seq).size+" acordes diferentes."+(cut?" Peguei os primeiros 32 (o resto costuma repetir).":"")+(r.bad.length?" Ainda não tenho: "+r.bad.join(", ")+" (pulei esses).":"")+" Confira e toque em Salvar sequência.";
 });
 $("#pdel").addEventListener("click",()=>{
   const p=PRS()[pi];if(!p||!p.custom)return;
