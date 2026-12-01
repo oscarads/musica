@@ -96,7 +96,7 @@ code{background:var(--line);padding:1px 5px;border-radius:4px}
 .fsx{display:none;position:absolute;top:10px;right:10px;border:1px solid #fff;background:rgba(0,0,0,.5);color:#fff;border-radius:8px;padding:8px 14px}
 #hwwrap:fullscreen{background:#0B1A1E;display:flex;align-items:center;justify-content:center;position:relative}
 #hwwrap:fullscreen .hw{width:auto;max-width:100vw;max-height:100vh;margin:0;border-radius:0}
-#hwwrap:fullscreen #fs{display:none}#hwwrap:fullscreen .fsx{display:block}
+#hwwrap:fullscreen #fs,#hwwrap:fullscreen #numc,#hwwrap:fullscreen .lbl{display:none}#hwwrap:fullscreen .fsx{display:block}
 .foot{margin-top:24px;color:var(--mute);font-size:13px;max-width:52ch}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.needle,.bar i{transition:none}}
@@ -139,7 +139,7 @@ code{background:var(--line);padding:1px 5px;border-radius:4px}
       <li>Linha de baixo = corda mais grossa (6ª). Círculo vazio = corda solta. Bolinha colorida = onde apertar.</li>
       <li>Aba <b>Notas</b>: aprenda uma nota de cada vez e toque o botão Ouvir. Depois vá em <b>Músicas</b>.</li>
       <li>Nas músicas, comece em Devagar. Depois use No ritmo a 60 BPM e suba de 5 em 5.</li>
-      <li><b>Como ler a tela do jogo (tablatura):</b> cada linha é uma corda (a de baixo é a mais grossa), o número é a casa (0 é corda solta), a cor é o dedo e o tempo corre da direita para a esquerda. Toque quando a nota chegar na bolinha. É a mesma leitura das tablaturas de sites como o Cifra Club.</li>
+      <li><b>Como ler a tela do jogo (tablatura):</b> cada linha é uma corda (a de baixo é a mais grossa) e o tempo corre da direita para a esquerda. O número grande dentro da nota é o dedo e o pequeno em cima é a casa (0 é corda solta). Você pode trocar para “Casa” acima do jogo, como nas tablaturas clássicas. No desenho do braço o número dentro da bolinha é sempre o dedo. Toque quando a nota chegar na bolinha. É a mesma leitura das tablaturas de sites como o Cifra Club.</li>
     </ol>
   </details>
   <div class="cola"></div>
@@ -152,7 +152,7 @@ code{background:var(--line);padding:1px 5px;border-radius:4px}
   <div id="bpmrow" hidden><div class="lbl">Velocidade (% do andamento original)</div><div class="chips" id="spd"></div><div class="rng"><input type="range" id="bpm" min="30" max="120" step="5" value="60" aria-label="Velocidade em porcentagem"><b id="bpmv" style="min-width:110px">60% · 60 BPM</b></div></div>
   <div id="loopbox" hidden style="font-size:14px;margin-bottom:8px"><label><input type="checkbox" id="lpon"> Treinar só um trecho: da nota</label> <input class="fld" id="lpa" type="number" min="1" value="1" style="width:64px;display:inline-block"> até <input class="fld" id="lpb" type="number" min="1" value="1" style="width:64px;display:inline-block"></div>
   <p class="tip" id="tip"></p>
-  <div id="hwwrap" hidden><canvas class="hw" id="hw" width="640" height="380" role="img" aria-label="Tablatura rolando até a bolinha"></canvas><button class="again" id="fs" style="margin-top:0;margin-bottom:10px">Jogar em tela cheia</button><button id="fsx" class="fsx">Sair</button></div>
+  <div id="hwwrap" hidden><div class="lbl" style="margin-top:0">Número dentro da nota:</div><div class="chips" id="numc"></div><canvas class="hw" id="hw" width="640" height="380" role="img" aria-label="Tablatura rolando até a bolinha"></canvas><button class="again" id="fs" style="margin-top:0;margin-bottom:10px">Jogar em tela cheia</button><button id="fsx" class="fsx">Sair</button></div>
   <svg class="board" id="board" viewBox="0 0 320 146" role="img" aria-label="Braço do violão com a nota a tocar"></svg>
   <div class="goal" id="goal"></div>
   <div class="where" id="where"></div>
@@ -485,7 +485,13 @@ function slowTick(f,rms){
 
 /* modo no ritmo: bolinha, tablatura e efeitos */
 const cv=$("#hw"),g=cv.getContext("2d");
-let ballY=130,lastT=0,xs=[],lastNi=-1,moveT=0;
+let ballY=130,lastT=0,xs=[],lastNi=-1,moveT=0,numMode="dedo";
+try{numMode=localStorage.getItem("corda.num")||"dedo"}catch(e){}
+function numChips(){
+  const b=$("#numc");b.innerHTML="";
+  [["dedo","Dedo"],["casa","Casa (tablatura clássica)"]].forEach(([k,t])=>{const e=document.createElement("button");e.className="chip";e.textContent=t;e.setAttribute("aria-pressed",numMode===k);e.addEventListener("click",()=>{numMode=k;try{localStorage.setItem("corda.num",k)}catch(x){}numChips()});b.appendChild(e)});
+}
+numChips();
 function boom(str,col,n){
   const y=hy(str);
   fx.push({ring:true,x:120,y,r:16,l:0.5,c:col});
@@ -512,7 +518,8 @@ function drawHW(now){
     g.globalAlpha=a;g.fillStyle=col;g.beginPath();g.arc(x,hy(n[0]),22,0,6.283);g.fill();
     if(R&&R.cur===j){g.strokeStyle="#fff";g.lineWidth=3;g.stroke()}
     if(s==="p"||s==="m"){g.strokeStyle=s==="p"?"#5BD6A0":"#E3B04B";g.lineWidth=4;g.stroke()}
-    g.fillStyle="#0B1A1E";g.font="800 22px system-ui,sans-serif";g.textAlign="center";g.fillText(String(n[1]),x,hy(n[0])+1);
+    const fgn=fingerOf(n[1]);g.fillStyle="#0B1A1E";g.font="800 22px system-ui,sans-serif";g.textAlign="center";g.fillText(String(numMode==="dedo"?fgn:n[1]),x,hy(n[0])+1);
+    g.fillStyle="#E8F0EE";g.font="600 12px system-ui,sans-serif";g.fillText(n[1]===0?"solta":(numMode==="dedo"?"casa "+n[1]:"dedo "+fgn),x,hy(n[0])-30);
   });
   g.globalAlpha=1;
   /* bolinha: quique no tempo, arco entre cordas e trajetória tracejada */
